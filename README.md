@@ -1,63 +1,156 @@
 # SupplyLens
 
-[**Explore the interactive dashboard**](https://ankit-builds1.github.io/supplylens/)
+[![Offline study](https://github.com/Ankit-builds1/supplylens/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ankit-builds1/supplylens/actions/workflows/ci.yml)
+[![Publish dashboard](https://github.com/Ankit-builds1/supplylens/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/Ankit-builds1/supplylens/actions/workflows/pages.yml)
 
-**How much data survives a software supply chain study?** This Python project measures coverage in published OpenSSF Scorecard records, checks a Syft → GUAC inventory round trip and validates a separate sample of OSV records. A controlled experiment shows what happens when the least complete observations disappear.
+**How much evidence is available for a fair comparison of open source projects?** SupplyLens measures gaps in software supply chain metadata and shows how missing observations can change a research result.
 
-[Read the three-page report](reports/SupplyLens.pdf) · [Inspect the tables](data/processed) · [Review the methods](docs/methodology.md) · [Run the notebook](notebooks/exploration.ipynb)
+[**Explore the dashboard**](https://ankit-builds1.github.io/supplylens/) · [Read the PDF](reports/SupplyLens.pdf) · [Browse the data](data/processed/) · [Open the notebook](notebooks/exploration.ipynb) · [Reproduce the study](#reproduce-the-study)
 
-## One result worth checking
+## Same retrieval rate, different coverage
 
-On 14 December 2026, the Scorecard API returned records for **47 of 50 repositories in each group**. Yet the Packaging check had a numeric result for only 13 of 47 npm records and 26 of 47 PyPI records. Restricting the sample to the preceding 90 days changed the denominators to 45 and 47. The difference in availability persisted.
+On 14 December 2026, OpenSSF Scorecard returned usable assessments for **47 of 50 repositories in each group**. Looking only at that retrieval rate would hide a difference in the evidence available for individual checks.
 
-![Heatmap of the six check availability rates in the fixed sample](reports/figures/checks.png)
+| Measurement | npm sample | PyPI sample |
+|---|---:|---:|
+| [Assessments retrieved](data/processed/sample.csv) | 47/50 (94%) | 47/50 (94%) |
+| [Assessments with a numeric Packaging result](data/processed/checks.csv) | 13/47 (27.7%) | 26/47 (55.3%) |
+| [Same check, assessments at most 90 days old](data/processed/recent.csv) | 13/45 (28.9%) | 26/47 (55.3%) |
 
-A zero counts as measured. A missing check stays unknown. These numbers measure coverage, not the quality of a maintainer's work. The groups are hand-picked, so these proportions cannot be generalized to either ecosystem.
+The 90-day filter removed two npm assessments. Neither had a numeric Packaging result, so the percentage rose even though the number of observations stayed at 13. **Report the numerator and denominator together** when comparing checks across ecosystems.
 
-| Evidence | Observation | Reproduce |
-|---|---|---|
-| Published Scorecard API | 94 usable records across 100 requests | [Sample](data/processed/sample.csv) |
-| Syft 1.57.2 | 7 fixture libraries, 2 with license fields | [Fields](data/processed/fields.csv) |
-| GUAC 1.1.0 via GraphQL | 7/7 identities and 3/3 directed edges preserved | [Round trip](data/processed/retention.csv) |
-| OSV API | 9 of 10 fixed IDs returned records. All nine passed the pinned schema check. | [Validation](data/processed/osv.csv) |
-| Simulated missingness | Removing the least complete half moved the mean from 50% to 77.3% | [Experiment](data/processed/simulation.csv) |
+![Coverage of six Scorecard checks. Packaging has the largest gap between the two samples.](reports/figures/checks.png)
 
-## Reproduce the saved study
+A score of zero counts as measured. A check with no usable value stays unknown. The [100 repositories](configs/repositories.csv) were selected by hand and favor established projects. These results describe metadata availability in this sample. They cannot establish which ecosystem is safer.
 
-Run from the repository root with Python 3.12 and [uv](https://docs.astral.sh/uv/). The first install downloads locked dependencies. The tests and saved-data build run without external services.
+## Reproduce the study
+
+Use Git, Python 3.12 and [uv](https://docs.astral.sh/uv/). Run the commands below from a new checkout. After installation, the saved-data analysis runs offline without Syft or a GUAC server.
 
 ```sh
+git clone https://github.com/Ankit-builds1/supplylens.git
+cd supplylens
 uv sync --locked
 uv run --frozen pytest -q
 uv run --frozen supplylens build --out build
 ```
 
-Open `build/reports/SupplyLens.pdf`. The build also writes six PNGs, eight CSVs and a DuckDB database. Omit `--out build` to regenerate the repository outputs and create the database used by the notebook. The notebook runs in a Python 3.12 Jupyter kernel with these project dependencies.
+Open **`build/reports/SupplyLens.pdf`**. The build also creates six figures in `build/reports/figures/` and eight CSVs plus `study.duckdb` in `build/data/processed/`. The [regression tests](tests/test_study.py) compare the computed tables with the published CSVs at five decimal places.
 
-With Docker Desktop or Docker Engine and Compose, run `docker compose run --rm --build report`. The image build needs network access. The container runs without a network and writes results to `.local/docker/`.
+<details>
+<summary><strong>Query the result in DuckDB</strong></summary>
 
-## Run a fresh study
+Save this example as `inspect_study.py` in the repository root and run `uv run --frozen python inspect_study.py`.
 
-The live path needs [Syft 1.57.2](https://github.com/anchore/syft/releases/tag/v1.57.2) and [GUAC 1.1.0](https://github.com/guacsec/guac/releases/tag/v1.1.0). Verify the upstream checksums. Put `syft`, `guacone` and `guacgql` on PATH or set the environment variables `SYFT`, `GUACONE` and `GUACGQL` to their executable paths.
+```python
+import duckdb
+
+with duckdb.connect("build/data/processed/study.duckdb", read_only=True) as db:
+    results = db.sql("""
+        SELECT ecosystem, measured,
+               measured + unavailable + absent AS assessments,
+               round(percent, 1) AS coverage_pct
+        FROM checks
+        WHERE field = 'Packaging'
+        ORDER BY lower(ecosystem)
+    """).fetchall()
+    for row in results:
+        print(row)
+```
+
+The query should return 13 of 47 for npm and 26 of 47 for PyPI. Change `FROM checks` to `FROM recent` to reproduce the age filter.
+
+The [notebook](notebooks/exploration.ipynb) expects `data/processed/study.duckdb` at the repository root. To use that path, run `uv run --frozen supplylens build` without `--out`. This also regenerates the tracked tables and report in place. Open the notebook in a Python 3.12 Jupyter kernel with the project dependencies.
+
+</details>
+
+<details>
+<summary><strong>Build with Docker Compose</strong></summary>
+
+From the repository root, run `docker compose run --rm --build report`. Building the image requires network access. The [report container](compose.yaml) runs offline and writes to `.local/docker/`. Open `.local/docker/reports/SupplyLens.pdf`.
+
+</details>
+
+## How the pipeline works
+
+SupplyLens keeps three sources of evidence separate. The public records describe real observations, the fictional packages have known identities and relationships, and the simulations have known starting values.
+
+```mermaid
+flowchart TD
+    A[Published Scorecard assessments] --> B[Check availability and age]
+    C[Fixed OSV record IDs] --> D[Schema and date validation]
+    E[Two fictional manifests] --> F[Syft · CycloneDX 1.5]
+    F --> G[GUAC · GraphQL]
+    F --> H[Compare with expected inventory]
+    G --> H
+    B --> I[Python analysis]
+    D --> I
+    H --> I
+    J[Controlled missingness and depth] --> I
+    I --> K[DuckDB and CSV tables]
+    I --> L[Figures and PDF]
+    K --> M[Published dashboard]
+    L --> M
+    G --> M
+```
+
+| Question | Evidence | Result |
+|---|---|---|
+| Which fields appear in the software bills of materials? | [Syft field counts](data/processed/fields.csv) | All seven library components had names, versions and package URLs. Two carried license metadata. |
+| Did the inventory survive ingestion? | [GUAC projection](data/samples/graph.json) and [expected graph](fixtures/expected.json) | Both stages preserved all seven identities and three directed edges, with no unexpected or duplicate entries. |
+| Were the published advisory records internally consistent? | [OSV validation](data/processed/osv.csv) | Nine of ten IDs returned records. All nine passed schema validation, matched the requested ID and had consistent dates. |
+| How are shared dependencies counted? | [Synthetic depth experiment](data/processed/depth.csv) | Each reachable node counts once at its shortest distance from the root. The visibility mask is deliberate. |
+
+The OSV sample is independent of the inventories. SupplyLens does not match advisories to packages or estimate inherited vulnerability risk. See the [methodology](docs/methodology.md), [source register](data/README.md) and [limitations](docs/limitations.md) for the study boundaries.
+
+## What happens when records disappear?
+
+[Open the simulator](https://ankit-builds1.github.io/supplylens/#simulator) and choose **50%**. Both experiments start with the same 1,100 synthetic rows, each representing ten possible metadata fields. The true mean completeness is 50%.
+
+| Removal rule | Rows left | Observed mean | 95% bootstrap interval |
+|---|---:|---:|---:|
+| Random order | 550 | 49.5% | 46.9%–52.3% |
+| Least complete first | 550 | 77.3% | 75.9%–78.6% |
+
+![The random sample stays close to 50% as rows disappear. Selective removal raises the observed mean to 77.3%.](reports/figures/sensitivity.png)
+
+The second interval is narrower, yet it excludes the known mean by a wide margin. Resampling the retained rows cannot recover the observations that were systematically removed. The [experiment](data/processed/simulation.csv) uses one seeded deletion order and 2,000 bootstrap resamples per condition.
+
+## Run a fresh collection
+
+The frozen snapshot makes comparisons repeatable. A [second collection](data/run-log.csv) a few minutes later returned 92 usable Scorecard assessments instead of 94. Save each run before refreshing if you want to study changes over time.
+
+Run `uv run --frozen supplylens <command>` from the repository root.
+
+| Command | Inputs and services | Default output |
+|---|---|---|
+| `build` | Committed snapshot and fixtures | `data/processed/` and `reports/` |
+| `collect` | Public Scorecard and OSV records, pinned OSV schema | `.local/refresh/published.json` |
+| `inventory` | Syft, GUAC and two fictional manifests | `.local/inventory/` |
+| `live` | Fresh collection, inventory and analysis | `.local/live/` for the report and tables |
+
+For `inventory` and `live`, install [Syft 1.57.2](https://github.com/anchore/syft/releases/tag/v1.57.2) and [GUAC 1.1.0](https://github.com/guacsec/guac/releases/tag/v1.1.0). Verify the release checksums. Put `syft`, `guacone` and `guacgql` on your PATH or set `SYFT`, `GUACONE` and `GUACGQL` to their executable paths. Use an isolated development environment with port `18473` free for the temporary in-memory server.
+
+> [!IMPORTANT]
+> The package names in [fixtures](fixtures/) are fictional. Do not install them. Syft reads the manifests directly.
 
 ```sh
 uv run --frozen supplylens live
 ```
 
-- `collect` alone reads the public snapshots into `.local/refresh/`. No API key is needed.
-- `inventory` alone reads the fictional manifests, starts a short-lived in-memory GUAC service on port 18473, ingests both SBOMs and runs [this query](configs/inventory.graphql). Use an isolated development environment with the port free. The service exits after the query.
-- `live` runs both and writes a separate report under `.local/live/`. Each run replaces the previous local results. Keep a copy before comparing runs. The committed sample is unchanged.
-- Do **not** install the dependencies in `fixtures/`. The names are invented for this experiment. Syft reads the manifests directly.
+**Why pin CycloneDX 1.5?** In the Windows trial, GUAC 1.1.0 rejected both default CycloneDX 1.7 documents even though the collector exited successfully. With 1.5, GUAC accepted both. The [inventory runner](src/supplylens/inventory.py) checks the ingestion receipt, then queries the graph. The [retention table](data/processed/retention.csv) compares actual identities and directed edges against the fixture so equal counts cannot hide a substitution.
 
-**Compatibility finding.** GUAC 1.1.0 classified both default Syft CycloneDX 1.7 documents as unknown in the initial Windows run. Exporting CycloneDX 1.5 worked for both. The runner checks the ingestion receipt because the collector returned a successful process status even when it rejected the documents.
+## Contribute
 
-## What the experiment shows
+| To change | Start here |
+|---|---|
+| Sample, checks, seed or deletion rates | [Repository manifest](configs/repositories.csv) and [study configuration](configs/study.yaml) |
+| Record collection or schema validation | [Collector](src/supplylens/collect.py) and [source register](data/README.md) |
+| Graph projection | [GraphQL query](configs/inventory.graphql) and [inventory runner](src/supplylens/inventory.py) |
+| Statistics, charts or report text | [Analysis](src/supplylens/analysis.py) and [report generator](src/supplylens/report.py) |
+| Interactive views | [React dashboard](web/main.tsx) and [download export](web/export.mjs) |
 
-![Random deletion leaves the mean near 50 percent while selective deletion raises it](reports/figures/sensitivity.png)
-
-With half the synthetic records missing, random deletion left a mean of 49.5%. Selective deletion left 77.3%. A narrow interval around the second estimate would still miss the original mean. Report who is missing alongside any comparison.
-
-## Development
+Before opening a pull request, run the checks below. For changes to a measure, include a small example with an expected result and explain any change in the denominator. Keep the snapshot and manifests consistent.
 
 ```sh
 uv run --frozen ruff check src tests
@@ -65,10 +158,24 @@ uv run --frozen ruff format --check src tests
 uv run --frozen pytest -q
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) checks the frozen study and uploads the generated report. [Architecture](docs/architecture.md) explains the pipeline. [Limitations](docs/limitations.md) describes the sample, timing and scope. See [data provenance](data/README.md) for upstream sources and interpretation.
+The [study workflow](.github/workflows/ci.yml) runs on pushes and pull requests and uploads the generated report. The [Pages workflow](.github/workflows/pages.yml) publishes the committed results on pushes to `main`. A local `live` run leaves the published dashboard unchanged.
 
-Independent portfolio study by Ankit Dash. No OpenSSF or Linux Foundation endorsement is implied. The [MIT license](LICENSE) covers original code. Upstream records remain subject to their original terms.
+<details>
+<summary><strong>Preview the dashboard locally</strong></summary>
 
-## Dashboard development
+Use Node.js 24. The production preview includes the PDF and CSV downloads.
 
-From the web directory, run `npm ci` and `npm run build` with Node.js 24. Use `npx vite preview` to test the site under `/supplylens/`, including downloads. The Pages workflow publishes the saved CSVs, GUAC projection and PDF on pushes to main. The simulator loads Plotly only when opened. After updating the study, review the dashboard narrative and graph positions before publishing.
+```sh
+cd web
+npm ci
+npm run build
+npx vite preview
+```
+
+Open the printed URL under `/supplylens/`. After a data refresh, check the snapshot date, written findings, graph positions and downloads against the updated tables.
+
+</details>
+
+---
+
+An independent study by [Ankit Dash](https://github.com/Ankit-builds1). The [MIT license](LICENSE) covers the original code. Upstream records retain their source terms. SupplyLens is independent of OpenSSF and the Linux Foundation.
