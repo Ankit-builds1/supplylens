@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!uv.lock
+!src/**
+!configs/**
+!fixtures/**
+!data/samples/**
+**/__pycache__

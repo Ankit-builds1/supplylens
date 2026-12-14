@@ -1,0 +1,25 @@
+{
+  "packages": [
+    "pkg:npm/sl-study-bridge@1.0.0",
+    "pkg:npm/sl-study-common@1.2.0",
+    "pkg:npm/sl-study-demo@1.0.0",
+    "pkg:npm/sl-study-leaf@2.0.0",
+    "pkg:pypi/sl-study-alpha@1.0.0",
+    "pkg:pypi/sl-study-beta@2.0.0",
+    "pkg:pypi/sl-study-common@1.2.0"
+  ],
+  "edges": [
+    [
+      "pkg:npm/sl-study-bridge@1.0.0",
+      "pkg:npm/sl-study-common@1.2.0"
+    ],
+    [
+      "pkg:npm/sl-study-demo@1.0.0",
+      "pkg:npm/sl-study-bridge@1.0.0"
+    ],
+    [
+      "pkg:npm/sl-study-demo@1.0.0",
+      "pkg:npm/sl-study-leaf@2.0.0"
+    ]
+  ]
+}

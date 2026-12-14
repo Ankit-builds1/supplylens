@@ -1,0 +1,6 @@
+services:
+  report:
+    build: .
+    network_mode: none
+    volumes:
+      - ./.local/docker:/results

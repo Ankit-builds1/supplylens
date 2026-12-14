@@ -1,0 +1,11 @@
+fragment Identity on Package {
+  type
+  namespaces { namespace names { name versions { version } } }
+}
+query Inventory {
+  packages(pkgSpec: {}) { ...Identity }
+  IsDependency(isDependencySpec: {}) {
+    package { ...Identity }
+    dependencyPackage { ...Identity }
+  }
+}

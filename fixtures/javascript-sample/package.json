@@ -1,0 +1,9 @@
+{
+  "name": "sl-study-demo",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "sl-study-bridge": "1.0.0",
+    "sl-study-leaf": "2.0.0"
+  }
+}

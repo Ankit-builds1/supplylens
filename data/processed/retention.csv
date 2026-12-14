@@ -1,0 +1,5 @@
+stage,kind,expected,preserved,missing,extra,duplicates
+Syft,packages,7,7,0,0,0
+Syft,edges,3,3,0,0,0
+GUAC,packages,7,7,0,0,0
+GUAC,edges,3,3,0,0,0

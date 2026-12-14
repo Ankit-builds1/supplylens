@@ -1,0 +1,13 @@
+ecosystem,field,measured,unavailable,absent,percent
+npm,Code-Review,47,0,0,100.00000
+npm,Maintained,47,0,0,100.00000
+npm,Packaging,13,34,0,27.65957
+npm,License,47,0,0,100.00000
+npm,Security-Policy,47,0,0,100.00000
+npm,SAST,42,4,1,89.36170
+PyPI,Code-Review,47,0,0,100.00000
+PyPI,Maintained,47,0,0,100.00000
+PyPI,Packaging,26,21,0,55.31915
+PyPI,License,47,0,0,100.00000
+PyPI,Security-Policy,47,0,0,100.00000
+PyPI,SAST,46,1,0,97.87234

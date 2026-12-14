@@ -1,0 +1,11 @@
+fixture,field,present,total,percent
+javascript,name,4,4,100.00000
+javascript,version,4,4,100.00000
+javascript,purl,4,4,100.00000
+javascript,licenses,2,4,50.00000
+javascript,bom-ref,4,4,100.00000
+python,name,3,3,100.00000
+python,version,3,3,100.00000
+python,purl,3,3,100.00000
+python,licenses,0,3,0.00000
+python,bom-ref,3,3,100.00000
