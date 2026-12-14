@@ -1,5 +1,7 @@
 # SupplyLens
 
+[**Explore the interactive dashboard**](https://ankit-builds1.github.io/supplylens/)
+
 **How much data survives a software supply chain study?** This Python project measures coverage in published OpenSSF Scorecard records, checks a Syft → GUAC inventory round trip and validates a separate sample of OSV records. A controlled experiment shows what happens when the least complete observations disappear.
 
 [Read the three-page report](reports/SupplyLens.pdf) · [Inspect the tables](data/processed) · [Review the methods](docs/methodology.md) · [Run the notebook](notebooks/exploration.ipynb)
@@ -66,3 +68,7 @@ uv run --frozen pytest -q
 [GitHub Actions](.github/workflows/ci.yml) checks the frozen study and uploads the generated report. [Architecture](docs/architecture.md) explains the pipeline. [Limitations](docs/limitations.md) describes the sample, timing and scope. See [data provenance](data/README.md) for upstream sources and interpretation.
 
 Independent portfolio study by Ankit Dash. No OpenSSF or Linux Foundation endorsement is implied. The [MIT license](LICENSE) covers original code. Upstream records remain subject to their original terms.
+
+## Dashboard development
+
+From the web directory, run `npm ci` and `npm run build` with Node.js 24. Use `npx vite preview` to test the site under `/supplylens/`, including downloads. The Pages workflow publishes the saved CSVs, GUAC projection and PDF on pushes to main. The simulator loads Plotly only when opened. After updating the study, review the dashboard narrative and graph positions before publishing.
